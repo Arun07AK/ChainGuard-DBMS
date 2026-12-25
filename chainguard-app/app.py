@@ -8,6 +8,7 @@ import sqlite3, os
 
 app = Flask(__name__)
 app.secret_key = os.environ.get('SECRET_KEY', 'chainguard-secret-2025')
+SQLITE_MAX_INT = 2**63 - 1
 DB_PATH = os.environ.get(
     'CHAINGUARD_DB_PATH',
     os.path.join(os.path.dirname(__file__), 'chainguard.db'),
@@ -90,7 +91,7 @@ def cases():
     """)
     return render_template('cases.html', cases=rows)
 
-@app.route('/cases/<int:case_id>')
+@app.route(f'/cases/<int(max={SQLITE_MAX_INT}):case_id>')
 def case_detail(case_id):
     case = q1("""
         SELECT c.*, o.Name AS Officer_Name, o.Badge_Number, o.Department
@@ -134,7 +135,7 @@ def evidence_list():
     return render_template('evidence.html', evidence=rows,
                            categories=categories, selected_cat=cat)
 
-@app.route('/evidence/<int:ev_id>')
+@app.route(f'/evidence/<int(max={SQLITE_MAX_INT}):ev_id>')
 def evidence_detail(ev_id):
     ev = q1("""
         SELECT e.*, c.FIR_Number, c.Crime_Type, c.Status AS Case_Status,
@@ -312,14 +313,16 @@ def api_search():
             'url':      url_for('case_detail', case_id=r['Case_ID']),
         })
 
-    is_num = term.lstrip('#').isdigit()
+    # isdecimal, not isdigit: int() rejects digits such as '²'.
+    num = term.lstrip('#')
+    ev_id = int(num) if num.isdecimal() and int(num) <= SQLITE_MAX_INT else None
     ev_rows = q("""
         SELECT Evidence_ID, Tamper_Seal, Description, Category
         FROM Evidence
         WHERE Tamper_Seal LIKE ? OR Description LIKE ?
-              OR (? != 0 AND Evidence_ID = ?)
+              OR Evidence_ID = ?
         ORDER BY Evidence_ID DESC LIMIT 6
-    """, (like, like, 1 if is_num else 0, int(term.lstrip('#')) if is_num else 0))
+    """, (like, like, ev_id))
     for r in ev_rows:
         desc = (r['Description'] or '')[:60]
         results.append({
