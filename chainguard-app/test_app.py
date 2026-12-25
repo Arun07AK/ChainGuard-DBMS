@@ -1,5 +1,6 @@
 """Run from this folder: python -m unittest"""
 import os
+import re
 import tempfile
 import unittest
 
@@ -36,6 +37,20 @@ class IdLookupTest(unittest.TestCase):
         for path, target in (('/cases/999', '/cases'), ('/evidence/999', '/evidence')):
             response = self.client.get(path)
             self.assertEqual((response.status_code, response.location), (302, target))
+
+
+class ChainBannerTest(unittest.TestCase):
+    def banner(self, evidence_id):
+        page = chainguard.app.test_client().get(f'/evidence/{evidence_id}').get_data(as_text=True)
+        line = next(line for line in page.splitlines() if 'custody records verified' in line)
+        return re.sub(r'<[^>]+>', '', line)
+
+    def test_unsealed_handoff_is_reported(self):
+        # Evidence 6 has a pending transfer that is not sealed yet.
+        self.assertIn('no gaps · 1 unsealed handoff', self.banner(6))
+
+    def test_fully_sealed_chain_says_so(self):
+        self.assertIn('no gaps · no unsealed handoffs', self.banner(1))
 
 
 if __name__ == '__main__':
