@@ -37,6 +37,7 @@
 </div>
 
 {# ── INTEGRITY BANNER ── #}
+{% set unsealed = transfers | rejectattr('Is_Sealed', 'equalto', 'Y') | list %}
 {% if chain_status == 'INTACT' %}
 <div class="banner ok mt">
   <div class="ico">
@@ -44,7 +45,7 @@
   </div>
   <div>
     <div class="ti">CHAIN INTACT</div>
-    <div class="meta">validate_chain.fn_validate_chain_integrity(<span class="mono" style="color:var(--text)">{{ ev['Evidence_ID'] }}</span>) → <b style="color:var(--good)">INTACT</b> &nbsp;·&nbsp; {{ transfers|length }} custody records verified · no gaps · no unsealed handoffs</div>
+    <div class="meta">validate_chain.fn_validate_chain_integrity(<span class="mono" style="color:var(--text)">{{ ev['Evidence_ID'] }}</span>) → <b style="color:var(--good)">INTACT</b> &nbsp;·&nbsp; {{ transfers|length }} custody records verified · no gaps · {% if unsealed %}<b style="color:var(--warn)">{{ unsealed|length }} unsealed handoff{{ 's' if unsealed|length > 1 }}</b>{% else %}no unsealed handoffs{% endif %}</div>
   </div>
 </div>
 {% else %}
